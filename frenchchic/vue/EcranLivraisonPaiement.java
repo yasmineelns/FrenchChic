@@ -22,11 +22,21 @@ public class EcranLivraisonPaiement extends JPanel {
     private final FenetreFrenchChic fenetre;
 
     // Champs de saisie
-    private final JTextField nomField     = new JTextField();
-    private final JTextField prenomField  = new JTextField();
-    private final JTextField telField     = new JTextField();
-    private final JTextField emailField   = new JTextField();
-    private final JTextField adresseField = new JTextField();
+    // Champs de saisie avec exemples indicatifs (Sprint 3)
+    private final PlaceholderTextField nomField =
+            new PlaceholderTextField("Ex. : Dupont");
+
+    private final PlaceholderTextField prenomField =
+            new PlaceholderTextField("Ex. : Marie");
+
+    private final PlaceholderTextField telField =
+            new PlaceholderTextField("Ex. : 0612345678");
+
+    private final PlaceholderTextField emailField =
+            new PlaceholderTextField("Ex. : marie@email.com");
+
+    private final PlaceholderTextField adresseField =
+            new PlaceholderTextField("Ex. : 12 rue de Paris, Nice");
 
     // Labels d'erreur sous chaque champ
     private final JLabel errNom     = erreurLabel();
@@ -285,5 +295,50 @@ public class EcranLivraisonPaiement extends JPanel {
         b.setFocusPainted(false);
         b.setBorderPainted(false);
         b.setOpaque(true);
+    }
+        /**
+     * Champ de saisie avec un exemple indicatif grisé.
+     *
+     * L'exemple est dessiné visuellement et n'est jamais
+     * considéré comme une valeur réellement saisie.
+     */
+    private static class PlaceholderTextField extends JTextField {
+
+        private final String placeholder;
+
+        public PlaceholderTextField(String placeholder) {
+            super();
+            this.placeholder = placeholder;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+
+            super.paintComponent(g);
+
+            // Afficher l'exemple uniquement si le champ est vide
+            if (getText().isEmpty()) {
+
+                Graphics2D g2 = (Graphics2D) g.create();
+
+                // Couleur grise pour l'exemple indicatif
+                g2.setColor(new Color(160, 160, 160));
+
+                // Conserver la police du champ
+                g2.setFont(getFont());
+
+                // Positionner le texte correctement
+                Insets insets = getInsets();
+                FontMetrics fm = g2.getFontMetrics();
+
+                int x = insets.left + 2;
+                int y = (getHeight() - fm.getHeight()) / 2
+                        + fm.getAscent();
+
+                g2.drawString(placeholder, x, y);
+
+                g2.dispose();
+            }
+        }
     }
 }
