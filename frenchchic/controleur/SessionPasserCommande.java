@@ -1,15 +1,14 @@
 package frenchchic.controleur;
 
 import frenchchic.metier.Commande;
+import frenchchic.metier.GenerateurNumeroTransaction;
 import frenchchic.metier.InfosLivraison;
 import frenchchic.metier.LignePanier;
 import frenchchic.metier.Panier;
 import frenchchic.metier.Produit;
 import frenchchic.metier.StockInsuffisantException;
-import frenchchic.metier.GenerateurNumeroTransaction;
 import frenchchic.metier.persistance.DepotCommandes;
 import frenchchic.metier.persistance.DepotProduits;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -329,15 +328,15 @@ public class SessionPasserCommande {
      * @return le numéro de transaction généré (ex. TR-20261118-000001)
      */
     private String enregistrerCommande(List<LignePanier> lignes,
-                                        InfosLivraison infosLivraison) {
-        // Génère le n° de transaction (interroge depotCommandes.dernierNumeroOrdre)
-        String numeroTransaction = generateurNumeroTransaction.generer();
-        // Crée la commande (factory method)
-        Commande commande = Commande.creer(lignes, infosLivraison, numeroTransaction);
-        // Persiste la commande
-        depotCommandes.enregistrer(commande);
-        return numeroTransaction;
-    }
+                                    InfosLivraison infosLivraison) {
+    String numeroTransaction = generateurNumeroTransaction.generer();
+    // Extrait NNNNNN → numero d'ordre
+    int numeroOrdre = Integer.parseInt(numeroTransaction.split("-")[2]);
+    Commande commande = Commande.creer(lignes, infosLivraison,
+                                       numeroTransaction, numeroOrdre);
+    depotCommandes.enregistrer(commande);
+    return numeroTransaction;
+}
 
     // =========================================================================
     // Sd MettreAJourStocks  (sous-diagramme)

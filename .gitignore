@@ -10,3 +10,6 @@ out/
 lib/
 # configuration locale de la base (contient le mot de passe)
 db.properties
+
+target/
+.DS_Store

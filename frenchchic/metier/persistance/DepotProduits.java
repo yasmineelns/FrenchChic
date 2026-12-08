@@ -1,89 +1,75 @@
 package frenchchic.metier.persistance;
 
 import frenchchic.metier.Produit;
-
-import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.ArrayList;
+import jakarta.persistence.*;
 import java.util.List;
 
-/**
- * Dépôt des produits, implémenté en JDBC sur la table {@code produit}.
- *
- * <p>Chaque méthode ouvre et referme sa propre connexion. Toutes les requêtes
- * utilisent des {@link PreparedStatement} (pas de concaténation de valeurs
- * dans le SQL, donc pas d'injection SQL).
- */
 public class DepotProduits {
 
-    private static final String COLONNES = "reference, libelle, prix, quantite_stock";
+    private final EntityManagerFactory emf;
 
-    /**
-     * @return tous les produits du catalogue, triés par libellé
-     */
+    public DepotProduits(EntityManagerFactory emf) {
+        this.emf = emf;
+    }
+
+    /** Retourne tous les produits du catalogue. */
     public List<Produit> getProduits() {
-        String sql = "SELECT " + COLONNES + " FROM produit ORDER BY libelle";
-        try (Connection c = ConnexionBD.ouvrir();
-             PreparedStatement ps = c.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            List<Produit> produits = new ArrayList<>();
-            while (rs.next()) {
-                produits.add(lire(rs));
-            }
-            return produits;
-        } catch (SQLException e) {
-            throw new PersistanceException("Lecture du catalogue impossible", e);
+        EntityManager em = emf.createEntityManager();
+        try {
+            return em.createQuery(
+                    "SELECT p FROM Produit p", Produit.class)
+                    .getResultList();
+        } finally {
+            em.close();
         }
     }
 
-    /**
-     * @param reference la référence du produit
-     * @return le produit, ou {@code null} s'il n'existe pas
-     */
+    /** Retourne un produit par sa référence, ou null si introuvable. */
     public Produit getProduit(String reference) {
-        String sql = "SELECT " + COLONNES + " FROM produit WHERE reference = ?";
-        try (Connection c = ConnexionBD.ouvrir();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, reference);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? lire(rs) : null;
-            }
-        } catch (SQLException e) {
-            throw new PersistanceException("Lecture du produit " + reference + " impossible", e);
+        EntityManager em = emf.createEntityManager();
+        try {
+            return em.find(Produit.class, reference);
+        } finally {
+            em.close();
         }
     }
 
-    /**
-     * Crée le produit s'il n'existe pas, sinon met à jour son libellé, son prix
-     * et son stock (utilisé après la décrémentation du stock à la confirmation).
-     *
-     * @param produit le produit à enregistrer
-     */
+    /** ★ Sprint 3 — filtre par mot-clé et/ou catégorie. */
+    public List<Produit> rechercher(String motCle, String categorie) {
+        EntityManager em = emf.createEntityManager();
+        try {
+            String jpql = "SELECT p FROM Produit p WHERE 1=1";
+            if (motCle != null && !motCle.isBlank())
+                jpql += " AND LOWER(p.libelle) LIKE :motCle";
+            if (categorie != null && !categorie.isBlank())
+                jpql += " AND p.categorie = :categorie";
+
+            TypedQuery<Produit> query = em.createQuery(jpql, Produit.class);
+            if (motCle != null && !motCle.isBlank())
+                query.setParameter("motCle", "%" + motCle.toLowerCase() + "%");
+            if (categorie != null && !categorie.isBlank())
+                query.setParameter("categorie", categorie);
+
+            return query.getResultList();
+        } finally {
+            em.close();
+        }
+    }
+
+    /** Met à jour le stock d'un produit en base. */
     public void enregistrer(Produit produit) {
-        String sql = "INSERT INTO produit (" + COLONNES + ") VALUES (?, ?, ?, ?) "
-                + "ON CONFLICT (reference) DO UPDATE SET libelle = EXCLUDED.libelle, "
-                + "prix = EXCLUDED.prix, quantite_stock = EXCLUDED.quantite_stock";
-        try (Connection c = ConnexionBD.ouvrir();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, produit.getReference());
-            ps.setString(2, produit.getLibelle());
-            ps.setBigDecimal(3, BigDecimal.valueOf(produit.getPrix()));
-            ps.setInt(4, produit.getQuantiteStock());
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new PersistanceException("Enregistrement du produit "
-                    + produit.getReference() + " impossible", e);
+        EntityManager em = emf.createEntityManager();
+        try {
+            em.getTransaction().begin();
+            em.merge(produit);
+            em.getTransaction().commit();
+        } finally {
+            em.close();
         }
     }
 
-    private static Produit lire(ResultSet rs) throws SQLException {
-        return new Produit(
-                rs.getString("reference"),
-                rs.getString("libelle"),
-                rs.getBigDecimal("prix").doubleValue(),
-                rs.getInt("quantite_stock"));
-    }
+    /** Constructeur sans argument pour les tests. */
+    public DepotProduits() {
+        this(Persistence.createEntityManagerFactory("frenchchic"));
+}
 }

@@ -1,44 +1,58 @@
 package frenchchic.metier;
 
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Représente une commande confirmée : lignes, informations de livraison,
- * mode de paiement « à la livraison », total à payer et numéro de transaction.
- *
- * <p>Une commande est créée à la confirmation, puis conservée durablement
- * (exigence de robustesse : 10 ans) sans jamais être modifiée.
- */
+@Entity
+@Table(name = "commande")
 public class Commande {
 
-    /** Seul mode de paiement proposé au sprint 2. */
     public static final String PAIEMENT_A_LA_LIVRAISON = "à la livraison";
 
-    /** Lignes commandées (copie figée des lignes du panier). */
-    private final List<LignePanier> lignes;
+    @Id
+    @Column(name = "numero_transaction", nullable = false)
+    private String numeroTransaction;
 
-    /** Coordonnées de livraison du client invité. */
-    private final InfosLivraison infosLivraison;
+    @Column(name = "numero_ordre", nullable = false)
+    private int numeroOrdre;
 
-    /** Mode de paiement : toujours « à la livraison ». */
-    private final String modePaiement;
+    @OneToMany(cascade = CascadeType.PERSIST, mappedBy = "numeroTransaction", 
+           fetch = FetchType.EAGER)
+    private List<LignePanier> lignes = new ArrayList<>();
+    @Embedded
+    private InfosLivraison infosLivraison;
 
-    /** Total à payer à la livraison. */
-    private final double total;
+    @Column(name = "mode_paiement", nullable = false)
+    private String modePaiement;
 
-    /** Numéro de transaction, au format TR-AAAAMMJJ-NNNNNN. */
-    private final String numeroTransaction;
+    @Column(nullable = false)
+    private double total;
 
-    private Commande(List<LignePanier> lignes, InfosLivraison infosLivraison,
-                     String numeroTransaction) {
-        // Copie de la liste : le panier est vidé juste après la confirmation,
-        // et la commande ne doit pas être affectée.
+    @Column(name = "date_commande", nullable = false)
+    private LocalDateTime dateCommande;
+
+    /** Constructeur vide obligatoire pour JPA. */
+    protected Commande() {}
+
+    /** Constructeur privé unique. */
+        private Commande(List<LignePanier> lignes, InfosLivraison infosLivraison,
+                    String numeroTransaction, int numeroOrdre) {
         this.lignes = new ArrayList<>(lignes);
         this.infosLivraison = infosLivraison;
         this.modePaiement = PAIEMENT_A_LA_LIVRAISON;
         this.numeroTransaction = numeroTransaction;
+        this.numeroOrdre = numeroOrdre;
+        this.dateCommande = LocalDateTime.now();
+
+        // Numéroter les lignes et leur affecter le numéro de transaction
+        int numeroLigne = 1;
+        for (LignePanier ligne : this.lignes) {
+            ligne.setNumeroTransaction(numeroTransaction);
+            ligne.setNumeroLigne(numeroLigne++);
+        }
 
         double somme = 0;
         for (LignePanier ligne : this.lignes) {
@@ -47,45 +61,40 @@ public class Commande {
         this.total = somme;
     }
 
-    /**
-     * Crée la commande confirmée (message « create » de la séquence
-     * EnregistrerCommande).
-     *
-     * @param lignes            les lignes du panier validé
-     * @param infosLivraison    les informations de livraison validées
-     * @param numeroTransaction le numéro généré par {@link GenerateurNumeroTransaction}
-     * @return la commande créée, avec le paiement « à la livraison »
-     */
+    /** Factory unique. */
     public static Commande creer(List<LignePanier> lignes,
                                  InfosLivraison infosLivraison,
-                                 String numeroTransaction) {
-        return new Commande(lignes, infosLivraison, numeroTransaction);
+                                 String numeroTransaction,
+                                 int numeroOrdre) {
+        return new Commande(lignes, infosLivraison, numeroTransaction, numeroOrdre);
+    }
+    /**
+ * Surcharge pour la compatibilité avec les tests du lot 1 et lot 2.
+ * Extrait automatiquement le numéro d'ordre depuis le numéro de transaction.
+ */
+    public static Commande creer(List<LignePanier> lignes,
+                                InfosLivraison infosLivraison,
+                                String numeroTransaction) {
+        int numeroOrdre = 0;
+        try {
+            String[] parts = numeroTransaction.split("-");
+            if (parts.length >= 3) {
+                numeroOrdre = Integer.parseInt(parts[2]);
+            }
+        } catch (NumberFormatException e) {
+            numeroOrdre = 0;
+        }
+        return new Commande(lignes, infosLivraison, numeroTransaction, numeroOrdre);
     }
 
-    /** @return les lignes de la commande (lecture seule) */
     public List<LignePanier> getLignes() {
         return Collections.unmodifiableList(lignes);
     }
 
-    /** @return les informations de livraison */
-    public InfosLivraison getInfosLivraison() {
-        return infosLivraison;
-    }
-
-    /** @return le mode de paiement (« à la livraison ») */
-    public String getModePaiement() {
-        return modePaiement;
-    }
-
-    /** @return le total à payer à la livraison */
-    public double getTotal() {
-        return total;
-    }
-
-    /** @return le numéro de transaction */
-    public String getNumeroTransaction() {
-        return numeroTransaction;
-    }
+    public InfosLivraison getInfosLivraison()  { return infosLivraison; }
+    public String getModePaiement()            { return modePaiement; }
+    public double getTotal()                   { return total; }
+    public String getNumeroTransaction()       { return numeroTransaction; }
+    public int getNumeroOrdre()                { return numeroOrdre; }
+    public LocalDateTime getDateCommande()     { return dateCommande; }
 }
-
-

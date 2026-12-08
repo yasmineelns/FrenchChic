@@ -1,38 +1,23 @@
 package frenchchic.metier;
 
+import jakarta.persistence.Embeddable;
+
 /**
- * Regroupe les coordonnées de livraison du client invité (sans compte) :
- * nom, prénom, téléphone, email et adresse de livraison.
- *
- * <p>La validité des champs (obligatoires, email, téléphone à 10 chiffres…)
- * est contrôlée par {@code ValidateurLivraison}, pas par cette classe.
+ * Regroupe les coordonnées de livraison du client invité.
+ * Embarquée dans Commande (pas de table séparée).
  */
+@Embeddable
 public class InfosLivraison {
 
-    /** Nom du client. */
-    private final String nom;
+    private String nom;
+    private String prenom;
+    private String telephone;
+    private String email;
+    private String adresse;
 
-    /** Prénom du client. */
-    private final String prenom;
+    /** Constructeur vide obligatoire pour JPA. */
+    protected InfosLivraison() {}
 
-    /** Numéro de téléphone du client. */
-    private final String telephone;
-
-    /** Adresse e-mail du client. */
-    private final String email;
-
-    /** Adresse de livraison. */
-    private final String adresse;
-
-    /**
-     * Crée les informations de livraison.
-     *
-     * @param nom       le nom
-     * @param prenom    le prénom
-     * @param telephone le téléphone
-     * @param email     l'adresse e-mail
-     * @param adresse   l'adresse de livraison
-     */
     public InfosLivraison(String nom, String prenom, String telephone,
                           String email, String adresse) {
         this.nom = nom;
@@ -42,28 +27,9 @@ public class InfosLivraison {
         this.adresse = adresse;
     }
 
-    /** @return le nom */
-    public String getNom() {
-        return nom;
-    }
-
-    /** @return le prénom */
-    public String getPrenom() {
-        return prenom;
-    }
-
-    /** @return le téléphone */
-    public String getTelephone() {
-        return telephone;
-    }
-
-    /** @return l'adresse e-mail */
-    public String getEmail() {
-        return email;
-    }
-
-    /** @return l'adresse de livraison */
-    public String getAdresse() {
-        return adresse;
-    }
+    public String getNom()       { return nom; }
+    public String getPrenom()    { return prenom; }
+    public String getTelephone() { return telephone; }
+    public String getEmail()     { return email; }
+    public String getAdresse()   { return adresse; }
 }
