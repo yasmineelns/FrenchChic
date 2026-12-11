@@ -19,9 +19,11 @@ public class Commande {
     @Column(name = "numero_ordre", nullable = false)
     private int numeroOrdre;
 
-    @OneToMany(cascade = CascadeType.PERSIST, mappedBy = "numeroTransaction", 
-           fetch = FetchType.EAGER)
+    @OneToMany(cascade = CascadeType.PERSIST, mappedBy = "numeroTransaction",
+            fetch = FetchType.EAGER)
+    @OrderBy("numeroLigne ASC")
     private List<LignePanier> lignes = new ArrayList<>();
+    
     @Embedded
     private InfosLivraison infosLivraison;
 
@@ -34,6 +36,7 @@ public class Commande {
     @Column(name = "date_commande", nullable = false)
     private LocalDateTime dateCommande;
 
+   
     /** Constructeur vide obligatoire pour JPA. */
     protected Commande() {}
 

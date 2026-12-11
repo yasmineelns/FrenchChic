@@ -3,27 +3,24 @@ import frenchchic.metier.Commande;
 import frenchchic.metier.InfosLivraison;
 import frenchchic.metier.LignePanier;
 import frenchchic.metier.Produit;
-import frenchchic.metier.persistance.ConnexionBD;
 import frenchchic.metier.persistance.DepotCommandes;
 import frenchchic.metier.persistance.DepotProduits;
-import frenchchic.metier.persistance.PersistanceException;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Persistence;
+
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Tests du lot 2 — persistance JDBC ({@link DepotProduits}, {@link DepotCommandes}).
+ * Tests du lot 2 — persistance JPA ({@link DepotProduits}, {@link DepotCommandes}).
  *
  * <p>Ils s'exécutent sur une base de TEST séparée, vidée au début de chaque
  * test (les commandes ne peuvent pas être supprimées de la vraie base).
- * Par sécurité, ils refusent de tourner si le nom de la base ne contient pas
- * « test ».
+ * Par sécurité, ils refusent de tourner si l'URL ne contient pas « test ».
  *
  * <p>Préparation (une fois) :
  * <pre>
@@ -32,16 +29,20 @@ import java.util.Map;
  * </pre>
  * Lancement :
  * <pre>
- *   java -Dfrenchchic.url=jdbc:postgresql://localhost:5432/frenchchic_test -cp "out;lib/*" Lot2PersistanceTests
+ *   mvn compile
+ *   mvn exec:java -Dexec.mainClass="Lot2PersistanceTests"
  * </pre>
+ * L'URL par défaut est jdbc:postgresql://localhost:5432/frenchchic_test
+ * (modifiable avec -Dfrenchchic.url=...).
  */
 public class Lot2PersistanceTests {
 
     private static int passed = 0;
     private static int failed = 0;
 
-    private static final DepotProduits produits = new DepotProduits();
-    private static final DepotCommandes commandes = new DepotCommandes();
+    private static EntityManagerFactory emf;
+    private static DepotProduits produits;
+    private static DepotCommandes commandes;
 
     interface Test {
         void run() throws Exception;
@@ -72,25 +73,40 @@ public class Lot2PersistanceTests {
         }
     }
 
-    /**
-     * TRUNCATE ne déclenche pas les triggers « BEFORE DELETE » : c'est voulu, base de test uniquement.
-     * CASCADE vide aussi les éventuelles autres tables liées à produit.
-     */
-    private static void viderBase() throws SQLException {
-        try (Connection c = ConnexionBD.ouvrir(); Statement st = c.createStatement()) {
-            st.execute("TRUNCATE ligne_commande, commande, produit CASCADE");
+    /** Exécute une requête SQL native dans une transaction. */
+    private static void executerSql(String sql) {
+        EntityManager em = emf.createEntityManager();
+        try {
+            em.getTransaction().begin();
+            em.createNativeQuery(sql).executeUpdate();
+            em.getTransaction().commit();
+        } finally {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            em.close();
         }
+    }
+
+    /**
+     * TRUNCATE ne déclenche pas les triggers « BEFORE DELETE » : c'est voulu,
+     * base de test uniquement.
+     */
+    private static void viderBase() {
+        executerSql("TRUNCATE ligne_commande, commande, produit CASCADE");
         produits.enregistrer(new Produit("ROBE-001", "Robe d'été fleurie", 49.90, 12));
         produits.enregistrer(new Produit("SAC-001", "Sac en cuir camel", 89.00, 5));
         produits.enregistrer(new Produit("FOUL-001", "Foulard en soie", 29.90, 15));
     }
 
-    private static int compter(String table) throws SQLException {
-        try (Connection c = ConnexionBD.ouvrir();
-             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM " + table);
-             ResultSet rs = ps.executeQuery()) {
-            rs.next();
-            return rs.getInt(1);
+    private static int compter(String table) {
+        EntityManager em = emf.createEntityManager();
+        try {
+            Number n = (Number) em.createNativeQuery("SELECT COUNT(*) FROM " + table)
+                    .getSingleResult();
+            return n.intValue();
+        } finally {
+            em.close();
         }
     }
 
@@ -100,7 +116,7 @@ public class Lot2PersistanceTests {
     }
 
     private static Commande commande(String numero, Object... refQuantite) {
-        List<LignePanier> lignes = new java.util.ArrayList<>();
+        List<LignePanier> lignes = new ArrayList<>();
         for (int i = 0; i < refQuantite.length; i += 2) {
             Produit p = produits.getProduit((String) refQuantite[i]);
             if (p == null) {          // produit absent du catalogue (test d'annulation)
@@ -111,25 +127,30 @@ public class Lot2PersistanceTests {
         return Commande.creer(lignes, livraison(), numero);
     }
 
-    public static void main(String[] args) throws SQLException {
+    public static void main(String[] args) {
 
         System.out.println("======================================");
-        System.out.println("     TESTS LOT 2 - PERSISTANCE");
+        System.out.println("     TESTS LOT 2 - PERSISTANCE (JPA)");
         System.out.println("======================================");
 
-        String url;
-        try (Connection c = ConnexionBD.ouvrir()) {
-            url = c.getMetaData().getURL();
-        } catch (SQLException | PersistanceException e) {
+        String url = System.getProperty("frenchchic.url",
+                "jdbc:postgresql://localhost:5432/frenchchic_test");
+        if (!url.contains("test")) {
+            System.out.println("REFUS : la base " + url + " n'est pas une base de test.");
+            System.exit(2);
+        }
+
+        try {
+            Map<String, String> props = new HashMap<>();
+            props.put("jakarta.persistence.jdbc.url", url);
+            emf = Persistence.createEntityManagerFactory("frenchchic", props);
+        } catch (RuntimeException e) {
             System.out.println("Connexion impossible à la base de test : " + e.getMessage());
             System.exit(2);
             return;
         }
-        if (!url.contains("test")) {
-            System.out.println("REFUS : la base " + url + " n'est pas une base de test.");
-            System.out.println("Lancez avec -Dfrenchchic.url=jdbc:postgresql://localhost:5432/frenchchic_test");
-            System.exit(2);
-        }
+        produits = new DepotProduits(emf);
+        commandes = new DepotCommandes(emf);
         System.out.println("Base : " + url);
 
         testerProduits();
@@ -138,10 +159,11 @@ public class Lot2PersistanceTests {
 
         try {
             viderBase();
-        } catch (SQLException e) {
+        } catch (RuntimeException e) {
             // sans importance : la base de test est vidée au prochain lancement
         }
         afficherBilan();
+        emf.close();
         System.exit(failed == 0 ? 0 : 1);
     }
 
@@ -225,8 +247,8 @@ public class Lot2PersistanceTests {
             commandes.enregistrer(commande("TR-20261122-000001", "ROBE-001", 1));
             try {
                 commandes.enregistrer(commande("TR-20261122-000001", "SAC-001", 3));
-                throw new AssertionError("PersistanceException attendue");
-            } catch (PersistanceException e) {
+                throw new AssertionError("Exception attendue (numéro en double)");
+            } catch (RuntimeException e) {
                 Commande lue = commandes.getCommande("TR-20261122-000001");
                 verifier(lue.getLignes().size() == 1
                         && lue.getLignes().get(0).getProduit().getReference().equals("ROBE-001"),
@@ -237,8 +259,8 @@ public class Lot2PersistanceTests {
         tester("PER-10 : Échec sur une ligne = rien n'est enregistré (transaction)", () -> {
             try {
                 commandes.enregistrer(commande("TR-20261122-000003", "ROBE-001", 1, "FANTOME-999", 1));
-                throw new AssertionError("PersistanceException attendue (produit inexistant)");
-            } catch (PersistanceException e) {
+                throw new AssertionError("Exception attendue (produit inexistant)");
+            } catch (RuntimeException e) {
                 verifier(commandes.getCommande("TR-20261122-000003") == null, "La commande ne doit pas exister");
                 verifier(compter("commande") == 0 && compter("ligne_commande") == 0, "Tables non vides");
                 verifier(commandes.dernierNumeroOrdre() == 0, "Le numéro d'ordre ne doit pas avancer");
@@ -254,12 +276,13 @@ public class Lot2PersistanceTests {
                 "DELETE FROM ligne_commande",
             };
             for (String sql : requetes) {
-                try (Connection c = ConnexionBD.ouvrir(); Statement st = c.createStatement()) {
-                    st.executeUpdate(sql);
-                    throw new AssertionError("Requête acceptée alors qu'elle devait être refusée : " + sql);
-                } catch (SQLException attendu) {
-                    // refusé par le déclencheur : c'est le comportement voulu
+                boolean refusee = false;
+                try {
+                    executerSql(sql);
+                } catch (RuntimeException attendu) {
+                    refusee = true;   // refusé par le déclencheur : comportement voulu
                 }
+                verifier(refusee, "Requête acceptée alors qu'elle devait être refusée : " + sql);
             }
             Commande lue = commandes.getCommande("TR-20261122-000001");
             verifierDouble(49.90, lue.getTotal(), "La commande a été modifiée");
@@ -269,7 +292,8 @@ public class Lot2PersistanceTests {
             commandes.enregistrer(commande("TR-20261122-000001", "ROBE-001", 1));
             produits.enregistrer(new Produit("ROBE-001", "Robe d'été fleurie", 59.90, 12));
             Commande lue = commandes.getCommande("TR-20261122-000001");
-            verifierDouble(49.90, lue.getLignes().get(0).getProduit().getPrix(), "Prix historique perdu");
+            // le prix historique est celui recopié dans la ligne, pas celui du catalogue
+            verifierDouble(49.90, lue.getLignes().get(0).getPrixUnitaire(), "Prix historique perdu");
             verifierDouble(49.90, lue.getTotal(), "Total historique perdu");
         });
     }

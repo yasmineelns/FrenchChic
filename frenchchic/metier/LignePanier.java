@@ -51,4 +51,5 @@ public class LignePanier {
     public void setQuantite(int q)        { this.quantite = q; }
     public double getSousTotal()          { return prixUnitaire * quantite; }
     public double calculerSousTotal()     { return getSousTotal(); }
+    public double getPrixUnitaire()       { return prixUnitaire; }
 }

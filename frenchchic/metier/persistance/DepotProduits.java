@@ -12,12 +12,12 @@ public class DepotProduits {
         this.emf = emf;
     }
 
-    /** Retourne tous les produits du catalogue. */
+/** Retourne tous les produits du catalogue. */
     public List<Produit> getProduits() {
         EntityManager em = emf.createEntityManager();
         try {
             return em.createQuery(
-                    "SELECT p FROM Produit p", Produit.class)
+                    "SELECT p FROM Produit p ORDER BY p.libelle", Produit.class)
                     .getResultList();
         } finally {
             em.close();

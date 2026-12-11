@@ -7,7 +7,7 @@
         <class>frenchchic.metier.LignePanier</class>
         <class>frenchchic.metier.InfosLivraison</class>
         <class>frenchchic.metier.LignePanierId</class>
-        
+
         <properties>
             <property name="jakarta.persistence.jdbc.driver"
                       value="org.postgresql.Driver"/>
@@ -17,10 +17,9 @@
                       value="postgres"/>
             <property name="jakarta.persistence.jdbc.password"
                       value="postgres"/>
-            <property name="hibernate.hbm2ddl.auto"
-                      value="update"/>
             <property name="hibernate.show_sql"
                       value="true"/>
         </properties>
     </persistence-unit>
 </persistence>
+
