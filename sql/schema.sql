@@ -9,6 +9,10 @@ CREATE TABLE IF NOT EXISTS produit (
     quantite_stock  INTEGER       NOT NULL CHECK (quantite_stock >= 0)
 );
 
+-- Sprint 3 : catégorie du produit (filtre de l'écran 1).
+-- ADD COLUMN IF NOT EXISTS : le script reste relançable sur une base du sprint 2.
+ALTER TABLE produit ADD COLUMN IF NOT EXISTS categorie VARCHAR(50);
+
 -- Commandes confirmée
 CREATE TABLE IF NOT EXISTS commande (
     numero_transaction  VARCHAR(30)   PRIMARY KEY,          -- TR-AAAAMMJJ-NNNNNN
@@ -51,12 +55,13 @@ CREATE OR REPLACE TRIGGER ligne_commande_immuable
     FOR EACH ROW EXECUTE FUNCTION interdire_modification_commande();
 
 -- Catalogue de départ (ne touche pas au stock des produits déjà présents,
--- mais corrige leur libellé s'il a été mal enregistré)
-INSERT INTO produit (reference, libelle, prix, quantite_stock) VALUES
-    ('ROBE-001',  'Robe d''été fleurie',   49.90, 12),
-    ('JEAN-001',  'Jean slim brut',         59.00, 20),
-    ('SAC-001',   'Sac en cuir camel',      89.00,  5),
-    ('VESTE-001', 'Veste en lin beige',     79.90,  8),
-    ('CHAUS-001', 'Ballerines vernies',     45.00, 10),
-    ('FOUL-001',  'Foulard en soie',        29.90, 15)
-ON CONFLICT (reference) DO UPDATE SET libelle = EXCLUDED.libelle;
+-- mais corrige leur libellé et leur catégorie s'ils ont été mal enregistrés)
+INSERT INTO produit (reference, libelle, prix, quantite_stock, categorie) VALUES
+    ('ROBE-001',  'Robe d''été fleurie',   49.90, 12, 'Robes'),
+    ('JEAN-001',  'Jean slim brut',         59.00, 20, 'Pantalons'),
+    ('SAC-001',   'Sac en cuir camel',      89.00,  5, 'Sacs'),
+    ('VESTE-001', 'Veste en lin beige',     79.90,  8, 'Vestes'),
+    ('CHAUS-001', 'Ballerines vernies',     45.00, 10, 'Chaussures'),
+    ('FOUL-001',  'Foulard en soie',        29.90, 15, 'Accessoires')
+ON CONFLICT (reference) DO UPDATE
+    SET libelle = EXCLUDED.libelle, categorie = EXCLUDED.categorie;

@@ -43,33 +43,28 @@ public class DepotCommandes {
     }
 
     /**
-     * Retourne le dernier numéro d'ordre enregistré.
-     * Utilisé par GenerateurNumeroTransaction.
-     * Retourne 0 s'il n'y a aucune commande.
+     * Retourne le plus grand numéro d'ordre enregistré (le NNNNNN de
+     * TR-AAAAMMJJ-NNNNNN), ou 0 s'il n'y a aucune commande.
+     * Utilisé par GenerateurNumeroTransaction : le numéro d'ordre continue
+     * de croître d'un jour à l'autre, ce qui garantit l'unicité (TQ-14ter).
      */
     public int dernierNumeroOrdre() {
         EntityManager em = emf.createEntityManager();
         try {
-            List<String> numeros = em.createQuery(
-                    "SELECT c.numeroTransaction FROM Commande c " +
-                    "ORDER BY c.dateCommande DESC",
-                    String.class)
-                    .setMaxResults(1)
-                    .getResultList();
-
-            if (numeros.isEmpty()) return 0;
-
-            // Format : TR-AAAAMMJJ-NNNNNN → extrait NNNNNN
-            String dernier = numeros.get(0);
-            String[] parts = dernier.split("-");
-            return Integer.parseInt(parts[2]);
-
+            Integer max = em.createQuery(
+                    "SELECT MAX(c.numeroOrdre) FROM Commande c", Integer.class)
+                    .getSingleResult();
+            return max == null ? 0 : max;
         } finally {
             em.close();
         }
     }
-    /** Constructeur sans argument pour les tests. */
-    public DepotCommandes() {
-        this(Persistence.createEntityManagerFactory("frenchchic"));
-}
+
+    /**
+     * Constructeur sans accès à la base, réservé aux tests : les classes de
+     * test le redéfinissent par des dépôts en mémoire.
+     */
+    protected DepotCommandes() {
+        this.emf = null;
+    }
 }

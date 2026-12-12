@@ -205,11 +205,13 @@ public class EcranLivraisonPaiement extends JPanel {
 
             } catch (ChampLivraisonInvalideException ex) {
                 for (String erreur : ex.getErreurs()) {
+                    // Ordre important : « prénom » contient « nom », et le message
+                    // email contient « adresse » ; on teste donc du plus précis au moins précis.
                     String lower = erreur.toLowerCase();
-                    if (lower.contains("nom"))
-                        errNom.setText(erreur);
-                    else if (lower.contains("prénom") || lower.contains("prenom"))
+                    if (lower.contains("prénom") || lower.contains("prenom"))
                         errPrenom.setText(erreur);
+                    else if (lower.contains("nom"))
+                        errNom.setText(erreur);
                     else if (lower.contains("téléphone") || lower.contains("telephone"))
                         errTel.setText(erreur);
                     else if (lower.contains("email"))

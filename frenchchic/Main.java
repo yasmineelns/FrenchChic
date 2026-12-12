@@ -1,18 +1,19 @@
 package frenchchic;
 
 import frenchchic.controleur.SessionPasserCommande;
+import frenchchic.metier.persistance.ConnexionBD;
 import frenchchic.metier.persistance.DepotCommandes;
 import frenchchic.metier.persistance.DepotProduits;
 import frenchchic.vue.FenetreFrenchChic;
-import jakarta.persistence.*;
+import jakarta.persistence.EntityManagerFactory;
 import javax.swing.SwingUtilities;
 
 public class Main {
 
     public static void main(String[] args) {
 
-        EntityManagerFactory emf =
-                Persistence.createEntityManagerFactory("frenchchic");
+        // Connexion à PostgreSQL d'après db.properties (mot de passe hors de Git)
+        EntityManagerFactory emf = ConnexionBD.creerFabrique();
 
         DepotProduits depotProduits   = new DepotProduits(emf);
         DepotCommandes depotCommandes = new DepotCommandes(emf);

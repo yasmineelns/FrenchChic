@@ -23,8 +23,9 @@ public class Produit {
     @Column(name = "quantite_stock", nullable = false)
     private int quantiteStock;
 
+    /** ★ Sprint 3 — catégorie du produit (ex. « Robes »), utilisée par le filtre. */
     @Column
-    private String categorie; // ★ sprint 3
+    private String categorie;
 
     /** Constructeur vide obligatoire pour JPA. */
     protected Produit() {}
@@ -34,6 +35,13 @@ public class Produit {
         this.libelle = libelle;
         this.prix = prix;
         this.quantiteStock = quantiteStock;
+    }
+
+    /** ★ Sprint 3 — produit classé dans une catégorie. */
+    public Produit(String reference, String libelle, double prix,
+                   int quantiteStock, String categorie) {
+        this(reference, libelle, prix, quantiteStock);
+        this.categorie = categorie;
     }
 
     public Produit(String libelle, double prix, int quantiteStock) {

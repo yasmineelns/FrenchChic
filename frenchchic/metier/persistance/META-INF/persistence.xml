@@ -6,20 +6,15 @@
         <class>frenchchic.metier.Commande</class>
         <class>frenchchic.metier.LignePanier</class>
         <class>frenchchic.metier.InfosLivraison</class>
-        <class>frenchchic.metier.LignePanierId</class>
 
+        <!-- L'URL, l'utilisateur et le mot de passe ne sont PAS écrits ici :
+             ils sont lus dans db.properties par ConnexionBD (fichier non
+             versionné), pour que le mot de passe ne parte jamais sur Git. -->
         <properties>
             <property name="jakarta.persistence.jdbc.driver"
                       value="org.postgresql.Driver"/>
-            <property name="jakarta.persistence.jdbc.url"
-                      value="jdbc:postgresql://localhost:5432/frenchchic"/>
-            <property name="jakarta.persistence.jdbc.user"
-                      value="postgres"/>
-            <property name="jakarta.persistence.jdbc.password"
-                      value="postgres"/>
             <property name="hibernate.show_sql"
-                      value="true"/>
+                      value="false"/>
         </properties>
     </persistence-unit>
 </persistence>
-

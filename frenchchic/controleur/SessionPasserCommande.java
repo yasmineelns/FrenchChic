@@ -49,8 +49,13 @@ public class SessionPasserCommande {
      * @param libelle   libellé du produit
      * @param prix      prix unitaire en euros
      * @param stock     quantité disponible en stock
+     * @param categorie ★ Sprint 3 — catégorie du produit (peut être null)
      */
-    public record InfosProduit(String reference, String libelle, double prix, int stock) { }
+    public record InfosProduit(String reference, String libelle, double prix,
+                               int stock, String categorie) { }
+
+    /** ★ Sprint 3 — libellé du choix « aucun filtre » de la liste des catégories. */
+    public static final String TOUTES_LES_CATEGORIES = "Toutes les catégories";
 
     /**
      * Résumé du panier renvoyé à l'écran 2 (panier).
@@ -109,14 +114,61 @@ public class SessionPasserCommande {
      * @return liste d'InfosProduit à afficher dans l'écran 1
      */
     public List<InfosProduit> consulterProduits() {
-        List<Produit> produits = depotProduits.getProduits();
+        return versInfosProduits(depotProduits.chargerTous());
+    }
+
+    // =========================================================================
+    // Sd FiltrerProduits  (★ Sprint 3)
+    // =========================================================================
+
+    /**
+     * ★ Sprint 3 — retourne les produits dont le nom contient {@code motCle}
+     * (partiel, sans tenir compte des majuscules) ET qui appartiennent à
+     * {@code categorie}. Les deux critères sont facultatifs et combinables.
+     *
+     * <p>Correspond au Sd FiltrerProduits : si le mot-clé est vide et que la
+     * catégorie est « Toutes », la liste complète est renvoyée ; sinon la
+     * recherche est déléguée au dépôt. Le panier n'est jamais touché et aucun
+     * stock n'est modifié. Une liste vide signifie « aucun produit ne
+     * correspond » (la vue affiche alors le message prévu, déroulement E).
+     *
+     * @param motCle    texte saisi dans la barre de recherche (null ou vide = aucun)
+     * @param categorie catégorie choisie (null, vide ou « Toutes les catégories » = toutes)
+     * @return les produits correspondants (liste vide si aucun)
+     */
+    public List<InfosProduit> filtrerProduits(String motCle, String categorie) {
+        boolean sansMotCle = motCle == null || motCle.isBlank();
+        boolean toutesCategories = categorie == null || categorie.isBlank()
+                || TOUTES_LES_CATEGORIES.equals(categorie);
+
+        if (sansMotCle && toutesCategories) {
+            return consulterProduits();
+        }
+        return versInfosProduits(depotProduits.rechercher(
+                sansMotCle ? null : motCle.trim(),
+                toutesCategories ? null : categorie));
+    }
+
+    /**
+     * ★ Sprint 3 — catégories disponibles pour la liste déroulante de l'écran 1
+     * (sans le choix « Toutes les catégories », ajouté par la vue).
+     *
+     * @return les noms de catégories, triés
+     */
+    public List<String> listerCategories() {
+        return depotProduits.getCategories();
+    }
+
+    /** Convertit des produits métier en DTO pour la vue. */
+    private static List<InfosProduit> versInfosProduits(List<Produit> produits) {
         List<InfosProduit> result = new ArrayList<>();
         for (Produit p : produits) {
             result.add(new InfosProduit(
                     p.getReference(),
                     p.getLibelle(),
                     p.getPrix(),
-                    p.getQuantiteStock()));
+                    p.getQuantiteStock(),
+                    p.getCategorie()));
         }
         return result;
     }

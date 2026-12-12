@@ -3,12 +3,12 @@ import frenchchic.metier.Commande;
 import frenchchic.metier.InfosLivraison;
 import frenchchic.metier.LignePanier;
 import frenchchic.metier.Produit;
+import frenchchic.metier.persistance.ConnexionBD;
 import frenchchic.metier.persistance.DepotCommandes;
 import frenchchic.metier.persistance.DepotProduits;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
-import jakarta.persistence.Persistence;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -27,7 +27,7 @@ import java.util.Map;
  *   psql -U postgres -c "CREATE DATABASE frenchchic_test"
  *   psql -U postgres -d frenchchic_test -f sql/schema.sql
  * </pre>
- * Lancement :
+ * Lancement (db.properties doit contenir le mot de passe) :
  * <pre>
  *   mvn compile
  *   mvn exec:java -Dexec.mainClass="Lot2PersistanceTests"
@@ -94,9 +94,9 @@ public class Lot2PersistanceTests {
      */
     private static void viderBase() {
         executerSql("TRUNCATE ligne_commande, commande, produit CASCADE");
-        produits.enregistrer(new Produit("ROBE-001", "Robe d'été fleurie", 49.90, 12));
-        produits.enregistrer(new Produit("SAC-001", "Sac en cuir camel", 89.00, 5));
-        produits.enregistrer(new Produit("FOUL-001", "Foulard en soie", 29.90, 15));
+        produits.enregistrer(new Produit("ROBE-001", "Robe d'été fleurie", 49.90, 12, "Robes"));
+        produits.enregistrer(new Produit("SAC-001", "Sac en cuir camel", 89.00, 5, "Sacs"));
+        produits.enregistrer(new Produit("FOUL-001", "Foulard en soie", 29.90, 15, "Accessoires"));
     }
 
     private static int compter(String table) {
@@ -141,9 +141,10 @@ public class Lot2PersistanceTests {
         }
 
         try {
-            Map<String, String> props = new HashMap<>();
-            props.put("jakarta.persistence.jdbc.url", url);
-            emf = Persistence.createEntityManagerFactory("frenchchic", props);
+            // Même fabrique que l'application (identifiants lus dans db.properties),
+            // seule l'URL change : on vise la base de test.
+            System.setProperty("frenchchic.url", url);
+            emf = ConnexionBD.creerFabrique();
         } catch (RuntimeException e) {
             System.out.println("Connexion impossible à la base de test : " + e.getMessage());
             System.exit(2);
@@ -176,7 +177,7 @@ public class Lot2PersistanceTests {
         System.out.println("\n--- DEPOT PRODUITS ---");
 
         tester("PER-01 : Catalogue lu en base, trié par libellé", () -> {
-            List<Produit> liste = produits.getProduits();
+            List<Produit> liste = produits.chargerTous();
             verifier(liste.size() == 3, "3 produits attendus, obtenu " + liste.size());
             verifier(liste.get(0).getReference().equals("FOUL-001"), "Premier attendu : Foulard");
             verifier(liste.get(2).getReference().equals("SAC-001"), "Dernier attendu : Sac");
@@ -203,12 +204,45 @@ public class Lot2PersistanceTests {
             produits.enregistrer(robe);
             verifier(produits.getProduit("ROBE-001").getQuantiteStock() == 9, "Stock 9 attendu");
             produits.enregistrer(new Produit("JEAN-001", "Jean slim brut", 59.00, 20));
-            verifier(produits.getProduits().size() == 4, "4 produits attendus");
+            verifier(produits.chargerTous().size() == 4, "4 produits attendus");
         });
 
         tester("PER-05 : Les accents sont conservés", () -> {
             verifier(produits.getProduit("ROBE-001").getLibelle().equals("Robe d'été fleurie"),
                     "Libellé obtenu : " + produits.getProduit("ROBE-001").getLibelle());
+        });
+
+        // ---- ★ Sprint 3 : recherche par nom et par catégorie (requêtes SQL) ----
+
+        tester("PER-S3-01 : TQ-10/10bis Recherche par nom, partielle et sans tenir compte des majuscules", () -> {
+            verifier(produits.rechercher("Foulard", null).size() == 1, "« Foulard » → 1 produit");
+            verifier(produits.rechercher("foul", null).get(0).getReference().equals("FOUL-001"), "« foul » → Foulard");
+            verifier(produits.rechercher("SAC", "").get(0).getReference().equals("SAC-001"), "« SAC » → Sac");
+            verifier(produits.rechercher("manteau", null).isEmpty(), "« manteau » → aucun produit");
+        });
+
+        tester("PER-S3-02 : TQ-11/11ter Recherche par catégorie, seule ou avec le nom", () -> {
+            verifier(produits.rechercher(null, "Robes").size() == 1, "Robes → 1 produit");
+            verifier(produits.rechercher("", "Sacs").get(0).getReference().equals("SAC-001"), "Sacs → Sac");
+            verifier(produits.rechercher("sac", "Sacs").size() == 1, "sac + Sacs → 1 produit");
+            verifier(produits.rechercher("sac", "Robes").isEmpty(), "sac + Robes → aucun produit");
+            verifier(produits.rechercher(null, null).size() == 3, "Sans critère → tout le catalogue");
+        });
+
+        tester("PER-S3-03 : « % » et « _ » saisis sont cherchés tels quels", () -> {
+            verifier(produits.rechercher("%", null).isEmpty(), "« % » ne doit pas tout renvoyer");
+            verifier(produits.rechercher("_", null).isEmpty(), "« _ » ne doit pas tout renvoyer");
+        });
+
+        tester("PER-S3-04 : Liste des catégories, sans doublon, triée", () -> {
+            produits.enregistrer(new Produit("SAC-002", "Sac besace", 59.00, 3, "Sacs"));
+            List<String> categories = produits.getCategories();
+            verifier(categories.equals(List.of("Accessoires", "Robes", "Sacs")),
+                    "Catégories obtenues : " + categories);
+        });
+
+        tester("PER-S3-05 : La catégorie est conservée en base", () -> {
+            verifier("Robes".equals(produits.getProduit("ROBE-001").getCategorie()), "Catégorie perdue");
         });
     }
 

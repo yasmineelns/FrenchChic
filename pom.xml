@@ -30,6 +30,5 @@
 
     <build>
         <sourceDirectory>frenchchic</sourceDirectory>
-        <outputDirectory>out</outputDirectory>
     </build>
 </project>
