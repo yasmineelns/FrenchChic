@@ -120,4 +120,4 @@ Choix de conception pour la persistance :
 
 ## Équipe — Groupe B
 
-Sarah Benazouz (PO), Emna Bengara (SM), Khaoula Hajlaoui, Yasmine El-Hainous, Yassmin Zouarhi.
+Sarah Benazouz (PO), Emna Bengara (SM), Khaoula Hajlaoui, Yasmine El-ainous, Yassmin Zouarhi.
